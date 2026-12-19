@@ -35,7 +35,6 @@ rules/
   web.md                    external-content / prompt-injection security protocol
   languages/                shell, python, javascript(-react), typescript(-react)
 guides/
-  taskwarrior-workflow.md   full taskwarrior convention narrative
   weekly-companion-design.md  design + usage paradigms for the weekly companion
   phone-weekly-sessions.md  set up week-long voice-driven sessions from the Claude app
   agent-cores.md            design, setup and upkeep of long-running agent cores
@@ -62,32 +61,21 @@ relevant rules before implementing.
 
 ## Agent Techniques Memory Mechanism
 
-This kit has no specific issue tracker or session manager required. You can use
-hand managed files or a purpose built tool like Linear,
-[taskwarrior](https://taskwarrior.org/), or
-[beads](https://github.com/gastownhall/beads). The key is that you must register
-and explain how to use whatever memory layer.
+This kit requires no specific issue tracker or session manager. Whatever
+memory layer you use must be shared by every machine and cloud container
+that works on the repo (a CLI database on one laptop does not qualify), and
+must support:
 
-The key features required of a memory mechansim are
-- creating discrete bits of work to do in a way that persists between sessions
-- a status mechansim on those chunks to mark what is in progress or complete
-- an ability to annotate the descrete work descriptions for the purpose of handoff notes
+- discrete work items that persist between sessions
+- a status on each item (open / in progress / done)
+- notes on items, used for `handoff:`, `decision:` and `gotcha:` entries
 
-For example, when using taskwarrior cli, this would look like the following for particular
-project `project:<repo>`:
-
-- **Start:** `task project:<repo> list` (or `task add "<title>"
-  project:<repo> +feature` if none exists yet), then `task <id> start`.
-- **During work:** `task <id> annotate "decision: ..."` /
-  `"gotcha: ..."`.
-- **Handoff:** `task <id> annotate "handoff: done=..., next=..., traps=..."`
-  before ending a session.
-
-A guide file should be written for your choice of memory mechanism. For exaple,
-see `guides/taskwarrior-workflow.md` for the full convention for taskwarrior.
-
-A guide should be created and will then get picked up by the `use-memory-mechansim`
-skill in `skills/use-memory-mechansim/SKILL.md`.
+Name it with the `AGENT_TECHNIQUES_MEMORY_MECHANISM` environment variable and
+write `guides/<name>-workflow.md` with its exact commands; the
+`use-memory-mechanism` skill (`skills/use-memory-mechanism/SKILL.md`) picks it
+up. In a data repo with agent cores, the message board is the shared handoff
+channel. With nothing configured, agents put handoff notes in their final
+message and in commit messages.
 
 ## Language rules
 

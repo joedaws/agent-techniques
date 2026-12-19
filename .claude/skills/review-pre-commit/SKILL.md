@@ -95,17 +95,9 @@ All tests must pass before committing.
 
 ## 6. Verify handoff annotated
 
-Check that the active task has a handoff annotation, per the taskwork convention:
-
-```bash
-task project:<repo> +ACTIVE list
-```
-
-If working on a task, verify it has annotations covering the work:
-
-```bash
-task <id> information
-```
+Check that the active work item has a `handoff:` note covering this work, per
+the `use-memory-mechanism` skill. With no shared mechanism configured, mark
+this check N/A and make sure the handoff goes in the commit message instead.
 
 ## 7. Print checklist
 
@@ -125,4 +117,4 @@ Ready to commit.
 
 If any items fail, fix them first, then re-run the failed checks.
 
-Once all checks pass, run `git commit` and annotate the task: `task <id> annotate "handoff: ..."`.
+Once all checks pass, run `git commit` and leave the `handoff: ...` note (see `use-memory-mechanism`).

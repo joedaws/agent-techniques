@@ -16,6 +16,7 @@ Check for project manifests and load the corresponding rule files:
 | `package.json` | JavaScript (+ React if a dep) | `.claude/rules/languages/javascript.md` (+ `javascript-react.md`) |
 | `tsconfig.json` | TypeScript (+ React if a dep) | `.claude/rules/languages/typescript.md` (+ `typescript-react.md`) |
 | `pyproject.toml` / `requirements.txt` | Python | `.claude/rules/languages/python.md` |
+| `mix.exs` | Elixir (+ Phoenix if a dep) | `.claude/rules/languages/elixir.md` (+ `elixir-phoenix.md`) |
 
 Only read rule files for languages actually detected in this project. `shell.md` has no manifest to detect — load it when editing shell scripts (`*.sh`).
 
@@ -25,12 +26,9 @@ Also read `.claude/rules/quality.md` and `.claude/rules/rigor.md` — these appl
 
 Read `CLAUDE.md` if present, for project-specific conventions.
 
-Read the active task's prior handoff annotations so a resuming agent picks up where the last one left off:
-
-```bash
-task project:<repo> +ACTIVE list
-task <id> information
-```
+Read the active work item's prior handoff notes so a resuming agent picks up
+where the last one left off, using the `use-memory-mechanism` skill. If no
+shared mechanism is configured, say so and skip this step.
 
 ## 3. Scan project tree
 
@@ -58,4 +56,16 @@ Preflight loaded:
   - Dependencies: package.json (N deps)
 ```
 
-You are now grounded. Proceed with implementation.
+## 6. Hand off to design
+
+You are now grounded, but grounding is not a license to start writing code. For any
+non-trivial creative or behavior-changing work — new functionality, an API change, a
+choice between approaches — invoke the `brainstorming` skill next (from the
+superpowers plugin, if installed) to work through open questions and get an approved
+design before any implementation begins. Only skip straight to implementation for
+mechanical work with no design choice (typo fixes, dependency bumps, single-line
+corrections).
+
+If `brainstorming` isn't installed, write a short note instead covering: what you're
+building, the chosen approach and one rejected alternative, and how you'll know it
+worked — then get the user's sign-off before implementing.

@@ -1,85 +1,52 @@
 ---
 name: use-memory-mechanism
-description: Use to start or resume work referencing the memory mechanism — find or create a work chunk for this repo, read prior handoff annotations, log decisions/gotchas during work, and leave a handoff annotation before finishing. Trigger when the user says "start work", "resume work", "log a task", "handoff", "what was I doing", or before beginning a fresh implementation session.
+description: Use to start or resume work referencing the memory mechanism — find or create a work chunk for this repo, read prior handoff notes, log decisions/gotchas during work, and leave a handoff note before finishing. Trigger when the user says "start work", "resume work", "log a task", "handoff", "what was I doing", or before beginning a fresh implementation session.
 ---
 
-# UseMemoryMechanism — conventions for persisting important instructions
+# UseMemoryMechanism — conventions for persisting handoffs between sessions
 
-Using a mechanism to persist certain textual data between sessions is key for
-agentic coding. This skill assumes there is an environment variable `AGENT_TECHNIQUES_MEMORY_MECHANSIM`
-which will determine which of the guides in `guides/*.md` file is relevant for understanding
-how to use the mechanism. Use the full guide to understand the exact way to invoke or use the
-memory mechansim when starting, continuing, handing off, or exploring what specific work chunks
-need to be understood. When in doubt you can read the full narrative guide, but the high level
-feature sets listed below can give a way to search for the target you need within the guide.
+Agents need somewhere to keep work items and handoff notes that outlives a
+session and is visible from every machine and cloud container that works on
+the repo. This kit does not pick that place for you. The environment
+variable `AGENT_TECHNIQUES_MEMORY_MECHANISM` names the mechanism, and a guide
+for it in this kit's `guides/<name>-workflow.md` gives the exact commands.
 
-## Find or start work
+## Choosing where to look
 
-Look for the starting work or claiming work items within the guide to see how to surface what
-are the currently slated things to work on. For example, the taskwarrior memory mechanism uses
-the invocation below to list the already created work chunks related to the project.
+1. If `AGENT_TECHNIQUES_MEMORY_MECHANISM` is set and its guide exists, read
+   the guide and use its commands for the operations below.
+2. If the repo hosts agent cores (`cores/` and `board/` exist), the board is
+   the shared handoff channel: use the `agent-core` skill
+   (`board-post.sh --kind handoff`).
+3. Otherwise there is no shared mechanism. Say so once, and put the handoff
+   note in your final message to the user (and in the commit message or PR
+   body when you commit). Do not invent a local-only store: a note that only
+   one machine can read is not a handoff.
 
-```bash
-task project:<repo> list
-```
+Whatever is used must persist across sessions and machines, support work
+items with a status (open / in progress / done), and accept notes on them.
 
-No task yet? Create one before writing code using the memory mechanisms create functionality.
-For task warrior that looks like.
+## Operations
 
-```bash
-task add "<title>" project:<repo> +feature
-task <id> start
-```
-
-## Read prior handoffs
-
-When starting work, look to see if there are hand off messages persisted on
-the work chunk in the memory mechansim or parent chunks. This involves
-reading the annotations or metadata on the task or work chunk. These are the last
-agent's (or your own past session's) notes. For taskwarrior this is
-
-```bash
-task <id> information
-```
-
-## Log as you go
-
-As work progresses for a particular task or chunk, create annotations about
-what happens like the following for taskwarrior.
-
-```bash
-task <id> annotate "decision: <choice> because <reason>"
-task <id> annotate "gotcha: <non-obvious constraint>"
-```
-
-## Handoff before finishing
-
-Always leave one of these before context closes, even mid-task:
-
-```bash
-task <id> annotate "handoff: done=<...>, next=<...>, traps=<...>"
-task <id> stop
-```
-
-Task fully done:
-
-```bash
-task <id> done
-```
+- **Find or start work.** List open work items for this repo; if none fits,
+  create one before writing code and mark it in progress.
+- **Read prior handoffs.** Before anything else in a resumed session, read
+  the notes on the item and its parent. They are the last agent's (or your
+  own past session's) notes.
+- **Log as you go.** Add `decision:` and `gotcha:` notes as they happen.
+- **Hand off before finishing.** Always, even mid-task:
+  `handoff: done=<...>, next=<...>, traps=<...>`. Mark the item done when it is.
 
 ## Reference design/plan docs in handoffs
 
-If this task's work went through the superpowers `brainstorming`/`writing-plans`
-skills, they'll have written a design and/or plan doc under
-`docs/superpowers/specs/` or `docs/superpowers/plans/`. Point to those paths in the
-handoff so a resuming agent doesn't have to rediscover them:
-
-```bash
-task <id> annotate "handoff: done=<...>, next=<...>, traps=<...>, docs=docs/superpowers/plans/<file>.md"
-```
+If the work went through the superpowers `brainstorming`/`writing-plans`
+skills, they wrote a design or plan under `docs/superpowers/specs/` or
+`docs/superpowers/plans/`. Point to it in the handoff
+(`..., docs=docs/superpowers/plans/<file>.md`) so a resuming agent does not
+have to rediscover it.
 
 ## Convention
 
-Prefix annotations with `handoff:`, `decision:`, or `gotcha:` — nothing
-else. This lets future agents `grep` the task's annotations for the kind of
-context they need instead of reading everything.
+Prefix notes with `handoff:`, `decision:`, or `gotcha:` — nothing else. This
+lets future agents `grep` for the kind of context they need instead of
+reading everything.

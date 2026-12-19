@@ -26,12 +26,9 @@ Also read `.claude/rules/quality.md` and `.claude/rules/rigor.md` — these appl
 
 Read `CLAUDE.md` if present, for project-specific conventions.
 
-Read the active task's prior handoff annotations so a resuming agent picks up where the last one left off:
-
-```bash
-task project:<repo> +ACTIVE list
-task <id> information
-```
+Read the active work item's prior handoff notes so a resuming agent picks up
+where the last one left off, using the `use-memory-mechanism` skill. If no
+shared mechanism is configured, say so and skip this step.
 
 ## 3. Scan project tree
 

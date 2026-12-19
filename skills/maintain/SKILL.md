@@ -118,7 +118,7 @@ Also search for:
 For each finding, decide:
 
 - **Fix now** if it's a quick cleanup (remove unused import, delete dead code)
-- **File a task** if it requires more work: `task add "<description>" project:<repo> +maintenance`
+- **File a work item** if it requires more work, in the memory mechanism (see `use-memory-mechanism`), tagged as maintenance; with none configured, list it in the report
 
 ## 5. Documentation freshness
 
@@ -130,22 +130,19 @@ Check that key documentation files exist and aren't stale:
 
 Read the first 20 lines of each to assess whether they're current. Flag any that reference features or structures that no longer exist.
 
-## 6. Task hygiene
+## 6. Work-item hygiene
 
-Scan stale or blocked tasks:
+If a memory mechanism is configured (see `use-memory-mechanism`), scan its
+open items for this repo and check for:
 
-```bash
-task status:pending list
-```
+- **Stale items**: open items untouched for a long time that may be obsolete
+- **Duplicates**: several items describing the same work
+- **Untagged items**: items with no category
+- **Blocked items**: waiting on a dependency that is already done
 
-Check for:
-
-- **Stale tasks**: pending tasks that haven't been touched recently and may be obsolete
-- **Duplicate tasks**: multiple tasks describing the same work
-- **Missing project/tags**: tasks without a `project:` or category tag
-- **Blocked tasks**: tasks waiting on a dependency that's already done
-
-For larger findings, file a task instead of fixing inline: `task add "<title>" project:<repo> +maintenance`. For each finding, suggest an action (delete, merge, tag, etc.) but do not delete tasks without user confirmation.
+For each finding, suggest an action (close, merge, tag, etc.) but do not
+close or delete items without user confirmation. With no mechanism
+configured, skip this step and say so in the report.
 
 ## 7. Build artifact cleanup
 
