@@ -28,6 +28,7 @@ skills/
   preflight/                load rules + grounding context before implementing
   use-memory-mechanism/     agent memory use conventions
   weekly-companion/         phone-driven weekly todos + effort log (private data repo)
+  agent-core/               long-running agent cores: core files, board, budget (private data repo)
 rules/
   quality.md                code-quality standards
   rigor.md                  production-rigor standards
@@ -37,6 +38,7 @@ guides/
   taskwarrior-workflow.md   full taskwarrior convention narrative
   weekly-companion-design.md  design + usage paradigms for the weekly companion
   phone-weekly-sessions.md  set up week-long voice-driven sessions from the Claude app
+  agent-cores.md            design, setup and upkeep of long-running agent cores
 install.sh
 ```
 
@@ -102,3 +104,16 @@ installed into the data repo with its own `scripts/bootstrap.sh`, not
 `install.sh`. Design: [guides/weekly-companion-design.md](guides/weekly-companion-design.md).
 Setup: [guides/phone-weekly-sessions.md](guides/phone-weekly-sessions.md).
 Tests: `skills/weekly-companion/tests/run-tests.sh`.
+
+## Agent cores (standing long-running agents)
+
+`skills/agent-core/` runs several long-lived sessions — e.g. a chief of staff,
+a money helper, a social manager — each bound to a core file in
+`cores/<name>.md` that a SessionStart hook re-loads after every compaction.
+Cores share a weekly token budget, run assessment cycles on their own
+cadence, talk through a weekly message board (`board/<YYYY-Www>.md`), and
+never write to external systems without permission. Cores can spawn
+subagents but cannot create new cores unless the user expressly directs it.
+Installed into the data repo with `skills/agent-core/scripts/bootstrap.sh`,
+not `install.sh`. Design and upkeep: [guides/agent-cores.md](guides/agent-cores.md).
+Tests: `skills/agent-core/tests/run-tests.sh`.

@@ -157,3 +157,56 @@ test_bootstrap_rejects_non_git_target() {
         fail "bootstrap accepted a non-git directory"
     fi
 }
+
+test_sync_merges_concurrent_captures_from_two_sessions() {
+    local remote first second inbox
+    remote="$(mktemp -d "${WORK_DIR}/remote.XXXXXX")"
+    git -C "${remote}" init --quiet --bare --initial-branch=main
+    first="$(new_data_repo)"
+    git -C "${first}" remote add origin "${remote}"
+    "${SCRIPTS_DIR}/week-init.sh" --root "${first}" --week 2026-W46 >/dev/null
+    "${SCRIPTS_DIR}/sync.sh" --root "${first}" --message "week: start" 2>/dev/null
+    second="$(new_data_repo)"
+    git -C "${second}" remote add origin "${remote}"
+    git -C "${second}" pull --quiet origin main
+    printf -- '- [ ] from first #work added:2026-11-16\n' >> "${first}/weeks/2026-W46/todos.md"
+    printf 'first capture\n' | "${SCRIPTS_DIR}/capture.sh" --root "${first}" --week 2026-W46 2>/dev/null
+    printf -- '- [ ] from second #life added:2026-11-16\n' >> "${second}/weeks/2026-W46/todos.md"
+    printf 'second capture\n' | "${SCRIPTS_DIR}/capture.sh" --root "${second}" --week 2026-W46 2>/dev/null
+    "${SCRIPTS_DIR}/sync.sh" --root "${first}" --message "capture: first" 2>/dev/null
+    WEEKLY_SYNC_BACKOFF_SECONDS=0 "${SCRIPTS_DIR}/sync.sh" --root "${second}" --message "capture: second" 2>/dev/null
+    inbox="$(git -C "${remote}" show main:weeks/2026-W46/inbox.md)"
+    assert_contains "${inbox}" "first capture"
+    assert_contains "${inbox}" "second capture"
+    assert_contains "$(git -C "${remote}" show main:weeks/2026-W46/todos.md)" "from first"
+    assert_contains "$(git -C "${remote}" show main:weeks/2026-W46/todos.md)" "from second"
+}
+
+test_sync_commits_paths_listed_in_sync_paths_only() {
+    local repo remote committed
+    remote="$(mktemp -d "${WORK_DIR}/remote.XXXXXX")"
+    git -C "${remote}" init --quiet --bare --initial-branch=main
+    repo="$(new_data_repo)"
+    git -C "${repo}" remote add origin "${remote}"
+    "${SCRIPTS_DIR}/week-init.sh" --root "${repo}" --week 2026-W46 >/dev/null
+    mkdir -p "${repo}/cores" "${repo}/scratch"
+    printf 'core\n' > "${repo}/cores/alpha.md"
+    printf 'tmp\n' > "${repo}/scratch/notes.md"
+    printf '# extra data paths\ncores\n\nmissing-dir\n' > "${repo}/.sync-paths"
+    "${SCRIPTS_DIR}/sync.sh" --root "${repo}" --message "sync: extras" 2>/dev/null
+    committed="$(git -C "${remote}" ls-tree -r --name-only main)"
+    assert_contains "${committed}" "cores/alpha.md"
+    assert_contains "${committed}" ".sync-paths"
+    assert_not_contains "${committed}" "scratch/notes.md"
+}
+
+test_sync_refuses_paths_outside_the_repo() {
+    local repo
+    repo="$(new_data_repo)"
+    "${SCRIPTS_DIR}/week-init.sh" --root "${repo}" --week 2026-W46 >/dev/null
+    printf '../elsewhere\n' > "${repo}/.sync-paths"
+    if "${SCRIPTS_DIR}/sync.sh" --root "${repo}" --message "sync: bad" 2>/dev/null; then
+        fail "sync accepted a path outside the repo"
+    fi
+    [[ -z "$(git -C "${repo}" log --oneline 2>/dev/null)" ]] || fail "committed despite unsafe path"
+}

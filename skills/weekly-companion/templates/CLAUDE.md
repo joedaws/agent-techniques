@@ -1,6 +1,8 @@
 <!-- weekly-companion:start -->
 This is a private personal data repo driven by the `weekly-companion` skill.
 Load that skill at the start of every session and follow it for every message.
+If the repo has `cores/`, only the session bound to the core that names this
+skill runs it; other cores follow the `agent-core` block instead.
 
 - One session per ISO week. Data lives in `areas.md` and `weeks/<YYYY-Www>/`.
 - Persist with the skill's `scripts/sync.sh` after every message that changes

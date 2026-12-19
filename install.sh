@@ -88,9 +88,9 @@ run mkdir -p "$TARGET/.claude/skills" "$TARGET/.claude/rules/languages"
 
 for skill_dir in "$KIT_DIR"/skills/*/; do
   name="$(basename "$skill_dir")"
-  # Personal-data skill; installed into a private data repo via its own
+  # Personal-data skills; installed into a private data repo via their own
   # scripts/bootstrap.sh, never into code repos.
-  if [ "$name" = "weekly-companion" ]; then
+  if [ "$name" = "weekly-companion" ] || [ "$name" = "agent-core" ]; then
     continue
   fi
   dest="$TARGET/.claude/skills/$name"
