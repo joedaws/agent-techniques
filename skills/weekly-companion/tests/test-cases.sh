@@ -210,3 +210,51 @@ test_sync_refuses_paths_outside_the_repo() {
     fi
     [[ -z "$(git -C "${repo}" log --oneline 2>/dev/null)" ]] || fail "committed despite unsafe path"
 }
+
+new_repo_with_remote() {
+    local remote repo
+    remote="$(mktemp -d "${WORK_DIR}/remote.XXXXXX")"
+    git -C "${remote}" init --quiet --bare --initial-branch=main
+    repo="$(new_data_repo)"
+    git -C "${repo}" remote add origin "${remote}"
+    "${SCRIPTS_DIR}/week-init.sh" --root "${repo}" --week 2026-W46 >/dev/null
+    printf '%s\t%s\n' "${repo}" "${remote}"
+}
+
+write_check_script() {
+    local repo="$1" exit_status="$2"
+    mkdir -p "${repo}/checks"
+    # Single quotes on purpose: $1 belongs to the generated script.
+    # shellcheck disable=SC2016
+    printf '#!/usr/bin/env bash\n[[ "$1" == "--root" ]] || exit 9\nexit %s\n' "${exit_status}" > "${repo}/checks/check.sh"
+    chmod +x "${repo}/checks/check.sh"
+    printf 'checks/check.sh\n' > "${repo}/.sync-checks"
+}
+
+test_sync_refuses_to_commit_when_a_check_fails() {
+    local repo remote
+    IFS=$'\t' read -r repo remote <<<"$(new_repo_with_remote)"
+    write_check_script "${repo}" 1
+    if "${SCRIPTS_DIR}/sync.sh" --root "${repo}" --message "sync: blocked" 2>/dev/null; then
+        fail "sync succeeded despite a failing check"
+    fi
+    [[ -z "$(git -C "${repo}" log --oneline 2>/dev/null)" ]] || fail "committed despite failing check"
+    [[ -z "$(git -C "${remote}" branch --list main)" ]] || fail "pushed despite failing check"
+}
+
+test_sync_runs_passing_checks_and_pushes() {
+    local repo remote
+    IFS=$'\t' read -r repo remote <<<"$(new_repo_with_remote)"
+    write_check_script "${repo}" 0
+    "${SCRIPTS_DIR}/sync.sh" --root "${repo}" --message "sync: checked" 2>/dev/null
+    assert_contains "$(git -C "${remote}" ls-tree -r --name-only main)" ".sync-checks"
+}
+
+test_sync_rejects_missing_check_script() {
+    local repo remote
+    IFS=$'\t' read -r repo remote <<<"$(new_repo_with_remote)"
+    printf 'checks/nope.sh\n' > "${repo}/.sync-checks"
+    if "${SCRIPTS_DIR}/sync.sh" --root "${repo}" --message "sync: missing" 2>/dev/null; then
+        fail "sync accepted a missing check script"
+    fi
+}

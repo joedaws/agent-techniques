@@ -9,6 +9,13 @@ readonly CORES_DIR_NAME="cores"
 readonly BOARD_DIR_NAME="board"
 readonly BINDINGS_FILE_NAME=".bindings"
 readonly BUDGET_FILE_NAME="budget.md"
+# Archived changelog entries: cores/history/<name>.md, never re-loaded.
+readonly HISTORY_DIR_NAME="history"
+# Size limits for a core file, which is re-loaded after every compaction.
+readonly MAX_CORE_LINES=150
+readonly MAX_STATE_LINES=25
+readonly MAX_PRACTICES_LINES=15
+readonly MAX_CHANGELOG_LINES=10
 readonly CORE_NAME_PATTERN='^[a-z][a-z0-9-]{1,30}$'
 readonly WEEK_ID_PATTERN='^[0-9]{4}-W[0-9]{2}$'
 readonly SESSION_ID_PATTERN='^[A-Za-z0-9_-]{1,128}$'

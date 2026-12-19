@@ -65,6 +65,11 @@ print_bound() {
         printf "This session is bound to core '%s', but %s is missing. Ask the user.\n" "${name}" "${core_file}"
         return 0
     fi
+    local problems
+    if ! problems="$("${SCRIPT_DIR}/core-check.sh" --root "${root}" --core "${name}" 2>&1)"; then
+        printf 'WARNING: your core file is over its limits. Fix it first (see the agent-core\n'
+        printf 'skill, "Keeping the core file small"); sync refuses to push until it passes:\n%s\n\n' "${problems}"
+    fi
     printf "You are the '%s' agent core. Your core file (below) is the source of truth;\n" "${name}"
     printf 'trust it over conversation memory. Follow the agent-core skill for how to\n'
     printf 'run cycles, use the board, spend budget, and edit this file.\n\n'

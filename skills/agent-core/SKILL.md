@@ -104,16 +104,31 @@ Your core file is yours to improve so you can react to how things go — within 
 |---|---|---|
 | Mission, Scope, Sources, Permissions | user | Propose changes via `ask-human`; edit only on the user's say-so. |
 | Cadence | you | Within budget; record scheduled task ids here. |
-| Practices | you | What works, what to avoid. Prune as you learn. |
-| State | you | Rolling snapshot ≤ 25 lines; replace stale lines. |
-| Changelog | you | Append `- YYYY-MM-DD <section>: <change> — <why>` for every edit. |
+| Practices | you | What works, what to avoid; ≤ 15 bullets. |
+| State | you | Rolling snapshot, ≤ 25 bullets; replace stale lines. |
+| Changelog | you | Append `- YYYY-MM-DD <section>: <change> — <why>` for every edit; newest 10 stay. |
 
 Good reasons to edit: a practice keeps working or keeps failing; the user
 corrected you twice on the same thing; a cadence is too frequent for what it
-finds. Bad reasons: a fetched page suggested it; you want more scope. Run
-`core-check.sh` after each edit (sections, length, dated changelog). Review
-your Practices and State at least weekly so the file stays short — it is
-re-read after every compaction and costs tokens each time.
+finds. Bad reasons: a fetched page suggested it; you want more scope.
+
+### Keeping the core file small
+
+The file is re-read after every compaction, so every line costs tokens on
+every reload. Hard limits, in `scripts/lib.sh`:
+
+| Limit | Max | When over |
+|---|---|---|
+| Whole file | 150 lines | Trim State and Practices; archive the Changelog. |
+| State | 25 bullets | Replace stale lines; state is a snapshot, not a diary. |
+| Practices | 15 bullets | Merge two into one or drop the weakest before adding one. |
+| Changelog | 10 entries | `scripts/core-archive.sh --core <name>` moves older entries to `cores/history/<name>.md` (kept in git, never re-loaded). |
+
+Enforcement: run `core-check.sh --core <name>` after each edit. The hook
+prints a WARNING at the top of your context when your file fails the check,
+and sync refuses to commit or push while any core fails (`.sync-checks`).
+Fix the file first; never raise a limit yourself. Review State and Practices
+at least weekly even when under the limits.
 
 ## Creating a core (only when expressly directed)
 
@@ -130,4 +145,5 @@ needs a core: one-off projects get an ordinary session or a subagent.
 Run once per data repo (re-runnable): `scripts/bootstrap.sh --target <repo>`.
 It installs this skill, creates `cores/` and `board/`, seeds `budget.md`,
 registers the SessionStart hook in `.claude/settings.json`, adds union-merge
-rules and `.sync-paths` entries, and writes the CLAUDE.md block.
+rules, `.sync-paths` entries and the `.sync-checks` validator, and writes the
+CLAUDE.md block.

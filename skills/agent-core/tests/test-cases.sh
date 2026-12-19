@@ -221,5 +221,129 @@ test_core_check_flags_overgrown_state() {
     if output="$("${SCRIPTS_DIR}/core-check.sh" --root "${repo}" --core beta 2>&1)"; then
         fail "overgrown State passed"
     fi
-    assert_contains "${output}" "State has 32 lines (max 30)"
+    assert_contains "${output}" "State has 32 lines (max 25)"
+}
+
+# Inserts $3 bullet lines into section $2 of core file $1, just before the next section.
+add_bullets_to_section() {
+    local core_file="$1" section="$2" count="$3"
+    awk -v section="## ${section}" -v count="${count}" '
+        inside && /^## / { for (i = 1; i <= count; i++) printf "- extra %s %d\n", section, i; inside = 0 }
+        { print }
+        $0 == section { inside = 1 }
+        END { if (inside) for (i = 1; i <= count; i++) printf "- extra %s %d\n", section, i }
+    ' "${core_file}" > "${core_file}.tmp"
+    mv "${core_file}.tmp" "${core_file}"
+}
+
+add_dated_changelog_entries() {
+    local core_file="$1" count="$2" i
+    for i in $(seq 1 "${count}"); do
+        printf -- '- 2026-12-%02d State: entry %d — test\n' "${i}" "${i}" >> "${core_file}"
+    done
+}
+
+test_bootstrap_registers_core_check_for_sync() {
+    local repo
+    repo="$(new_data_repo)"
+    "${SCRIPTS_DIR}/bootstrap.sh" --target "${repo}" 2>/dev/null
+    assert_contains "$(cat "${repo}/.sync-checks")" ".claude/skills/agent-core/scripts/core-check.sh"
+    "${repo}/.claude/skills/agent-core/scripts/core-check.sh" --root "${repo}" 2>/dev/null \
+        || fail "core-check failed on a repo with no cores yet"
+}
+
+test_core_check_caps_practices() {
+    local repo output
+    repo="$(new_core_repo)"
+    add_bullets_to_section "${repo}/cores/alpha.md" Practices 15
+    if output="$("${SCRIPTS_DIR}/core-check.sh" --root "${repo}" --core alpha 2>&1)"; then
+        fail "16 practices passed"
+    fi
+    assert_contains "${output}" "Practices has 16 lines (max 15)"
+}
+
+test_core_check_caps_changelog_entries() {
+    local repo output
+    repo="$(new_core_repo)"
+    add_dated_changelog_entries "${repo}/cores/alpha.md" 10
+    if output="$("${SCRIPTS_DIR}/core-check.sh" --root "${repo}" --core alpha 2>&1)"; then
+        fail "11 changelog entries passed"
+    fi
+    assert_contains "${output}" "Changelog has 11 entries (max 10): run core-archive.sh"
+}
+
+test_core_check_caps_total_lines() {
+    local repo output
+    repo="$(new_core_repo)"
+    printf '\nfiller\n%.0s' $(seq 1 60) >> "${repo}/cores/beta.md"
+    if output="$("${SCRIPTS_DIR}/core-check.sh" --root "${repo}" --core beta 2>&1)"; then
+        fail "overlong core passed"
+    fi
+    assert_contains "${output}" "(max 150)"
+}
+
+test_archive_moves_oldest_entries_to_history() {
+    local repo core history
+    repo="$(new_core_repo)"
+    add_dated_changelog_entries "${repo}/cores/alpha.md" 12
+    "${SCRIPTS_DIR}/core-archive.sh" --root "${repo}" --core alpha 2>/dev/null
+    core="$(cat "${repo}/cores/alpha.md")"
+    history="$(cat "${repo}/cores/history/alpha.md")"
+    [[ "$(grep -c ' — test$' <<<"${core}")" == "10" ]] || fail "core should keep 10 entries"
+    assert_contains "${core}" "entry 12 — test"
+    assert_not_contains "${core}" "entry 2 — test"
+    assert_not_contains "${core}" "make alpha"
+    assert_contains "${history}" "# Changelog history — alpha"
+    assert_contains "${history}" "make alpha"
+    assert_contains "${history}" "entry 2 — test"
+    [[ "$(grep -n 'make alpha' <<<"${history}" | cut -d: -f1)" -lt "$(grep -n 'entry 2 ' <<<"${history}" | cut -d: -f1)" ]] \
+        || fail "history is not oldest first"
+    "${SCRIPTS_DIR}/core-check.sh" --root "${repo}" --core alpha >/dev/null || fail "archived core fails the check"
+    assert_contains "${core}" "## Changelog"
+}
+
+test_archive_is_noop_within_limit() {
+    local repo before
+    repo="$(new_core_repo)"
+    before="$(cat "${repo}/cores/alpha.md")"
+    "${SCRIPTS_DIR}/core-archive.sh" --root "${repo}" --core alpha 2>/dev/null
+    [[ "$(cat "${repo}/cores/alpha.md")" == "${before}" ]] || fail "core changed despite being within limit"
+    [[ ! -e "${repo}/cores/history/alpha.md" ]] || fail "history created with nothing to archive"
+}
+
+test_archive_rejects_keep_above_limit() {
+    local repo
+    repo="$(new_core_repo)"
+    if "${SCRIPTS_DIR}/core-archive.sh" --root "${repo}" --core alpha --keep 50 2>/dev/null; then
+        fail "--keep above the cap was accepted"
+    fi
+}
+
+test_history_file_is_not_listed_as_a_core() {
+    local repo output
+    repo="$(new_core_repo)"
+    add_dated_changelog_entries "${repo}/cores/alpha.md" 12
+    "${SCRIPTS_DIR}/core-archive.sh" --root "${repo}" --core alpha 2>/dev/null
+    output="$(hook_input sess-9 startup | "${SCRIPTS_DIR}/core-context.sh" --root "${repo}")"
+    assert_contains "${output}" "Cores in this repo: alpha beta"
+    assert_not_contains "${output}" "history"
+}
+
+test_context_warns_when_core_is_over_limits() {
+    local repo output
+    repo="$(new_core_repo)"
+    "${SCRIPTS_DIR}/core-bind.sh" --root "${repo}" --core alpha --session sess-1 2>/dev/null
+    add_bullets_to_section "${repo}/cores/alpha.md" Practices 20
+    output="$(hook_input sess-1 compact | "${SCRIPTS_DIR}/core-context.sh" --root "${repo}")"
+    assert_contains "${output}" "WARNING: your core file is over its limits"
+    assert_contains "${output}" "Practices has 21 lines (max 15)"
+    assert_contains "${output}" "You are the 'alpha' agent core"
+}
+
+test_context_has_no_warning_for_clean_core() {
+    local repo output
+    repo="$(new_core_repo)"
+    "${SCRIPTS_DIR}/core-bind.sh" --root "${repo}" --core alpha --session sess-1 2>/dev/null
+    output="$(hook_input sess-1 compact | "${SCRIPTS_DIR}/core-context.sh" --root "${repo}")"
+    assert_not_contains "${output}" "WARNING"
 }

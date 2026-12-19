@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Lints core files: required sections present and in order, file short enough
-# to re-load after compaction, State kept to a rolling snapshot, changelog
-# lines dated. Run after every edit to a core file. Exit 1 on any problem.
+# to re-load after compaction, and State, Practices and Changelog within
+# their caps (limits in lib.sh), changelog lines dated. Run after every edit
+# to a core file; the hook and sync run it too. Exit 1 on any problem.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -12,9 +13,6 @@ readonly SCRIPT_DIR
 # shellcheck source=lib.sh
 source "${SCRIPT_DIR}/lib.sh"
 
-readonly MAX_CORE_LINES=200
-readonly MAX_STATE_LINES=30
-
 usage() {
     printf 'Usage: %s [--core <name>] [--root <data-repo>]\n' "$(basename "$0")" >&2
 }
@@ -24,8 +22,9 @@ core_problems() {
     local core_file="$1"
     local lines
     lines="$(wc -l < "${core_file}" | tr -d ' ')"
-    ((lines <= MAX_CORE_LINES)) || printf '%s lines (max %s): trim State/Practices\n' "${lines}" "${MAX_CORE_LINES}"
-    awk -v sections="${CORE_SECTIONS[*]}" -v max_state="${MAX_STATE_LINES}" '
+    ((lines <= MAX_CORE_LINES)) || printf '%s lines (max %s): trim State/Practices, run core-archive.sh\n' "${lines}" "${MAX_CORE_LINES}"
+    awk -v sections="${CORE_SECTIONS[*]}" -v max_state="${MAX_STATE_LINES}" \
+        -v max_practices="${MAX_PRACTICES_LINES}" -v max_changelog="${MAX_CHANGELOG_LINES}" '
         BEGIN { n = split(sections, want, /[ \n\t]+/); next_idx = 1 }
         /^## / {
             title = substr($0, 4); section = title
@@ -34,10 +33,14 @@ core_problems() {
             next
         }
         section == "State" && /^- / { state_lines++ }
+        section == "Practices" && /^- / { practice_lines++ }
+        section == "Changelog" && /^- / { changelog_lines++ }
         section == "Changelog" && /^- / && $0 !~ /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] / { printf "undated changelog line: %s\n", $0 }
         END {
             for (i = next_idx; i <= n; i++) printf "missing section ## %s\n", want[i]
             if (state_lines > max_state) printf "State has %d lines (max %d): replace stale lines\n", state_lines, max_state
+            if (practice_lines > max_practices) printf "Practices has %d lines (max %d): merge or drop before adding\n", practice_lines, max_practices
+            if (changelog_lines > max_changelog) printf "Changelog has %d entries (max %d): run core-archive.sh\n", changelog_lines, max_changelog
         }
     ' "${core_file}"
 }
@@ -55,7 +58,7 @@ main() {
     local root names name problems failed=0
     root="$(resolve_root "${requested_root}")"
     if [[ -n "${only_core}" ]]; then require_core "${root}" "${only_core}"; names="${only_core}"; else names="$(list_cores "${root}")"; fi
-    [[ -n "${names}" ]] || die "no cores in ${root}/${CORES_DIR_NAME}"
+    [[ -n "${names}" ]] || { log_info "no cores in ${root}/${CORES_DIR_NAME}; nothing to check"; return 0; }
     for name in ${names}; do
         problems="$(core_problems "$(core_file_path "${root}" "${name}")")"
         if [[ -z "${problems}" ]]; then printf 'ok   %s\n' "${name}"; continue; fi

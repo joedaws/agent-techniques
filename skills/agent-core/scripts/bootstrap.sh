@@ -24,6 +24,7 @@ readonly BLOCK_END="<!-- ${SKILL_NAME}:end -->"
 readonly HOOK_COMMAND='"$CLAUDE_PROJECT_DIR"/.claude/skills/agent-core/scripts/core-context.sh'
 readonly UNION_RULES=("board/*.md merge=union" "cores/.bindings merge=union")
 readonly SYNC_PATHS=("cores" "board")
+readonly SYNC_CHECKS=(".claude/skills/agent-core/scripts/core-check.sh")
 
 usage() {
     printf 'Usage: %s --target <data-repo-dir>\n' "$(basename "$0")" >&2
@@ -119,6 +120,7 @@ main() {
     seed_layout "${target}"
     append_missing_lines "${target}/.gitattributes" "${UNION_RULES[@]}"
     append_missing_lines "${target}/.sync-paths" "${SYNC_PATHS[@]}"
+    append_missing_lines "${target}/.sync-checks" "${SYNC_CHECKS[@]}"
     register_hook "${target}"
     write_claude_md_block "${target}"
 }

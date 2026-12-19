@@ -27,6 +27,8 @@ readonly ATTRIBUTES_FILE=".gitattributes"
 # Optional file listing extra repo-relative paths to commit, one per line
 # (e.g. companion, jobs, cores, board). Blank lines and #-comments ignored.
 readonly EXTRA_PATHS_FILE=".sync-paths"
+# Optional file listing repo-relative validator scripts run before each commit.
+readonly CHECKS_FILE=".sync-checks"
 readonly UNION_PATTERNS=(
     "weeks/*/inbox.md merge=union"
     "weeks/*/log.md merge=union"
@@ -48,21 +50,45 @@ ensure_union_attributes() {
     done
 }
 
-# Prints the existing paths listed in .sync-paths. Paths must stay inside the
-# repo: absolute paths and ".." are refused rather than silently committed.
-extra_sync_paths() {
+# Prints the entries of a repo-relative path list (one per line; blank lines
+# and #-comments ignored). Entries must stay inside the repo: absolute paths
+# and ".." are refused rather than silently used.
+read_path_list() {
     local root="$1"
-    local list="${root}/${EXTRA_PATHS_FILE}"
+    local list_name="$2"
     local entry
-    [[ -f "${list}" ]] || return 0
+    [[ -f "${root}/${list_name}" ]] || return 0
     while IFS= read -r entry || [[ -n "${entry}" ]]; do
         entry="${entry%%#*}"
         entry="${entry//[[:space:]]/}"
         [[ -n "${entry}" ]] || continue
-        [[ "${entry}" != /* && "${entry}" != *..* ]] || die "unsafe path in ${EXTRA_PATHS_FILE}: ${entry}"
+        [[ "${entry}" != /* && "${entry}" != *..* ]] || die "unsafe path in ${list_name}: ${entry}"
+        printf '%s\n' "${entry}"
+    done < "${root}/${list_name}"
+}
+
+# Prints the paths listed in .sync-paths that exist.
+extra_sync_paths() {
+    local root="$1"
+    local entries entry
+    entries="$(read_path_list "${root}" "${EXTRA_PATHS_FILE}")" || return 1
+    for entry in ${entries}; do
         [[ -e "${root}/${entry}" ]] && printf '%s\n' "${entry}"
-    done < "${list}"
+    done
     return 0
+}
+
+# Runs each validator listed in .sync-checks with --root; any failure stops
+# the sync before anything is committed or pushed.
+run_sync_checks() {
+    local root="$1"
+    local checks check
+    checks="$(read_path_list "${root}" "${CHECKS_FILE}")" || return 1
+    for check in ${checks}; do
+        [[ -x "${root}/${check}" ]] || die "${CHECKS_FILE}: not an executable file: ${check}"
+        "${root}/${check}" --root "${root}" >&2 \
+            || die "check failed: ${check}; fix it, then sync again (nothing committed or pushed)"
+    done
 }
 
 commit_changes() {
@@ -71,6 +97,7 @@ commit_changes() {
     local paths=("${WEEKS_DIR_NAME}" "${ATTRIBUTES_FILE}")
     [[ -e "${root}/${AREAS_FILE}" ]] && paths+=("${AREAS_FILE}")
     [[ -e "${root}/${EXTRA_PATHS_FILE}" ]] && paths+=("${EXTRA_PATHS_FILE}")
+    [[ -e "${root}/${CHECKS_FILE}" ]] && paths+=("${CHECKS_FILE}")
     local extras extra
     # Assignment (not process substitution) so an unsafe entry aborts the sync.
     extras="$(extra_sync_paths "${root}")"
@@ -144,6 +171,7 @@ main() {
     fi
 
     ensure_union_attributes "${root}"
+    run_sync_checks "${root}"
     commit_changes "${root}" "${message}"
     push_with_retry "${root}" "${branch}"
 }

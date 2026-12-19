@@ -19,6 +19,7 @@ for one account's usage limits without knowing about each other.
 | Keep each session on course | A **core file** `cores/<name>.md` re-printed by a SessionStart hook on startup, resume and after every compaction. |
 | Know which session is which core | `cores/.bindings` maps the hook's session id to a core; `core-bind.sh` writes it. |
 | Let a core adapt | The core edits its own Cadence, Practices and State, logging each change; the user owns Mission, Scope, Sources and Permissions. |
+| Stop core files growing | Hard caps (150 lines; State 25, Practices 15, Changelog 10) checked by `core-check.sh`, warned about by the hook, enforced by sync; old Changelog entries move to `cores/history/`. |
 | Stop core sprawl | Cores may spawn subagents, but `core-new.sh` refuses to run without a quoted user directive. |
 | Share the token budget | `cores/budget.md`: a weekly unit cap and a share per core; every cycle is logged on the board with a size; `budget-report.sh` shows spend vs allowance. |
 | Work independently | Each core runs an assessment **cycle** on a cadence that suits its domain, searching only its allowed Sources. |
@@ -73,7 +74,8 @@ the intended split and to show the user where spend goes. Tune
 
 ## Updating cores over time
 
-Cores should get better, not longer.
+Cores should get better, not longer. The caps are enforced (see the skill's
+"Keeping the core file small"), so growth has to come out of something.
 
 - **Weekly**, each core prunes its own State and Practices (the chief of
   staff's Friday review is a good moment to ask every core to do this).

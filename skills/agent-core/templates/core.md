@@ -1,8 +1,9 @@
 # Core: {{TITLE}} (`{{NAME}}`)
 
 <!-- Sections marked (user) change only on the user's say-so. Sections marked
-(agent) are yours to tune; log every edit in Changelog. Keep this file
-under ~150 lines: it is re-loaded into context after every compaction. -->
+(agent) are yours to tune; log every edit in Changelog. Limits (checked by
+core-check.sh, the hook and sync): 150 lines total, State 25, Practices 15,
+Changelog 10 entries. It is re-loaded into context after every compaction. -->
 
 ## Mission
 
@@ -34,15 +35,17 @@ drafted and handed to the user with `kind:ask-human`.
 
 ## Practices
 
-(agent) What works and what to avoid, learned from running.
+(agent) What works and what to avoid, learned from running. Max 15 bullets:
+merge or drop one before adding one.
 - <none yet>
 
 ## State
 
-(agent) Rolling snapshot, max ~25 lines; replace stale lines, do not append forever.
+(agent) Rolling snapshot, max 25 bullets; replace stale lines, do not append forever.
 - {{DATE}}: core created.
 
 ## Changelog
 
-(agent, append-only) `- YYYY-MM-DD <section>: <change> — <why>`
+(agent, append-only) `- YYYY-MM-DD <section>: <change> — <why>`. Newest 10 stay
+here; `core-archive.sh` moves older ones to `cores/history/<name>.md`.
 - {{DATE}} created — user directive: "{{DIRECTIVE}}"
