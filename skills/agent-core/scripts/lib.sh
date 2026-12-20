@@ -11,6 +11,10 @@ readonly BINDINGS_FILE_NAME=".bindings"
 readonly BUDGET_FILE_NAME="budget.md"
 # Archived changelog entries: cores/history/<name>.md, never re-loaded.
 readonly HISTORY_DIR_NAME="history"
+# Usage snapshots from session records: cores/usage/<YYYY-Www>.tsv.
+readonly USAGE_DIR_NAME="usage"
+readonly USAGE_NUMBER_PATTERN='^[0-9]+([.][0-9]+)?$'
+readonly LIMIT_STATUS_PATTERN='^[a-z_]{1,40}$'
 # Size limits for a core file, which is re-loaded after every compaction.
 readonly MAX_CORE_LINES=150
 readonly MAX_STATE_LINES=25
